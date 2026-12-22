@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dada Makeover</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; }
+  body { display:grid; place-items:center; background:#ffe9f4; font-family:"Comic Sans MS","Trebuchet MS",Verdana,sans-serif; overflow:hidden; }
+  button { font:inherit; cursor:pointer; padding:0; }
+  img { display:block; pointer-events:none; user-select:none; -webkit-user-drag:none; }
+  /* striped candy frame; every size below is in em so the whole stage scales like a Flash movie */
+  #frame {
+    position:relative; width:min(1000px, 98vw, calc((100vh - 16px) * 84 / 65)); font-size:10px; padding:2.5em 2em;
+    background: repeating-linear-gradient(180deg, #ff6fb1 0 2.2em, #fff 2.2em 3em, #7ed67a 3em 5.2em, #fff 5.2em 6em, #ffc1de 6em 8.2em, #fff 8.2em 9em);
+    border-radius:1.2em;
+  }
+  #stage { position:relative; width:80em; height:60em; border:.35em solid #5cc45a; outline:.3em solid #fff; background:#fdc4d7; overflow:hidden; }
+  canvas { display:block; width:100%; height:100%; touch-action:none; }
+  canvas.tool { cursor:none; }
+  #banner {
+    position:absolute; top:.1em; left:50%; transform:translateX(-50%); z-index:5; white-space:nowrap; padding:0 1.1em .1em;
+    background:#dff7d9; border:.25em solid #5cc45a; border-radius:.8em;
+    font-weight:bold; font-size:2.7em; color:#ff3f95; text-shadow:.06em .06em 0 #fff; line-height:1.25;
+  }
+  #sound {
+    position:absolute; left:.6em; bottom:.6em; z-index:5; width:4.2em; height:4.2em; border-radius:50%; border:.3em solid #5cc45a; background:#ffd6ea; color:#e0218a; font-size:1em;
+  }
+  #sound span { font-size:2.4em; font-weight:bold; line-height:1; }
+  #sound.off { background:#ddd; color:#999; }
+  #sound.off span { text-decoration:line-through; }
+  .ov { position:absolute; z-index:3; }
+  [hidden] { display:none !important; }
+  #bubble {
+    left:3em; top:7em; width:17em; min-height:8.5em; padding:1.2em 1.2em; display:grid; place-items:center; text-align:center; pointer-events:none;
+    background:#ee2a8f; color:#fff; font-size:1em; border-radius:.9em; border:.25em solid #ffd0e6;
+  }
+  #bubble.low { top:44em; left:3em; }
+  #bubble b { font-size:1.5em; line-height:1.25; }
+  #bubble::after, #bubble::before { content:""; position:absolute; background:#ee2a8f; border-radius:50%; border:.15em solid #ffd0e6; }
+  #bubble::after { width:2.2em; height:2.2em; right:-3em; bottom:-.6em; }
+  #bubble::before { width:1.2em; height:1.2em; right:-5em; bottom:-2.2em; }
+  #tiles { right:1.6em; top:14em; display:flex; flex-direction:column; gap:1.6em; }
+  .tile { width:9em; height:9em; border-radius:1.2em; border:.45em solid #ff8fc4; background:#e3f3ff; display:grid; place-items:center; position:relative; }
+  .tile img.pic { max-width:78%; max-height:78%; }
+  .tile.cur { border-color:#ffd400; animation:blink .9s steps(1) infinite; }
+  .tile.on { border-color:#5cc45a; background:#fff; }
+  .tile.lock { opacity:.5; }
+  .tile.done { opacity:.6; }
+  .tile img.tick { position:absolute; right:-.8em; bottom:-.8em; width:4em; }
+  @keyframes blink { 50% { border-color:#fff; } }
+  .round { border:0; background:none; border-radius:50%; }
+  .round img { width:100%; height:100%; }
+  .round:hover { transform:scale(1.08); }
+  #nextBtn { right:2.2em; bottom:3.4em; width:9em; height:9em; }
+  #okBtn { left:3em; bottom:3.4em; width:9em; height:9em; }
+  #cats { inset:0; pointer-events:none; }
+  .cat { position:absolute; pointer-events:auto; width:7.4em; height:7.4em; }
+  .cat.on { outline:.45em solid #ffd400; outline-offset:-.2em; }
+  #wheel { left:1.2em; top:9em; width:25em; height:25em; }
+  .opt {
+    position:absolute; width:6em; height:6em; margin:-3em 0 0 -3em; border-radius:50%; border:.4em solid #5cc45a; background:#fff;
+    display:grid; place-items:center; color:#b3136d; font-weight:bold; overflow:hidden; text-align:center;
+  }
+  .opt.sm { width:5.2em; height:5.2em; margin:-2.6em 0 0 -2.6em; }
+  .opt:hover { transform:scale(1.1); }
+  .opt.on { border-color:#ff3f95; outline:.3em solid #ffd400; }
+  .opt img { max-width:82%; max-height:82%; }
+  .opt small { font-size:1.1em; line-height:1.05; }
+  .opt.close { left:50%; top:50%; width:5em; height:5em; margin:-2.5em 0 0 -2.5em; border:0; background:none; outline:0; }
+  .opt.close img { max-width:100%; max-height:100%; width:100%; }
+  #finalBar { left:1.4em; right:1.4em; top:35em; display:grid; grid-template-columns:12.6em 12.6em; justify-content:space-between; gap:1em 0; }   /* two buttons each side of him, never across his outfit */
+  #finalBar .fbtn { width:100%; }
+  .fbtn { padding:.4em 1.1em; border-radius:99em; border:.3em solid #fff; background:#ee2a8f; color:#fff; box-shadow:0 .35em 0 #a3125f; }
+  .fbtn b { font-size:1.7em; }
+  .fbtn.on { background:#ffb21e; box-shadow:0 .35em 0 #c96a00; }
+  #start { inset:0; z-index:4; }
+  #start img { position:absolute; left:50%; top:3.5em; width:54em; transform:translateX(-50%); }
+  #play { position:absolute; left:50%; bottom:5em; transform:translateX(-50%); border:.4em solid #fff; border-radius:99em; padding:.5em 4em; color:#fff; background:#ffb21e; box-shadow:0 .6em 0 #c96a00; }
+  #play:hover { background:#ffc74a; }
+  #play b { font-size:3.2em; letter-spacing:.1em; }
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="banner">Dada Makeover</div>
+  <div id="stage">
+    <canvas id="c" width="800" height="600"></canvas>
+    <div id="bubble" class="ov" hidden><b></b></div>
+    <div id="tiles" class="ov" hidden></div>
+    <button id="nextBtn" class="ov round" hidden></button>
+    <div id="cats" class="ov" hidden></div>
+    <div id="wheel" class="ov" hidden></div>
+    <button id="okBtn" class="ov round" hidden></button>
+    <div id="finalBar" class="ov" hidden></div>
+    <div id="start" class="ov">
+      <img id="logo" alt="Dada Makeover">
+      <button id="play"><b>PLAY</b></button>
+    </div>
+  </div>
+  <button id="sound" title="Sound"><span>&#9834;</span></button>
+</div>
+<script src="assets.js"></script>
+<script>
+"use strict";
+const W = 600, H = 600;            // character space
+const SW = 800, SH = 600, OX = 100; // stage space; the character sits OX px in from the left
+const $ = s => document.querySelector(s);
+const cv = $('#c'), ctx = cv.getContext('2d');
+const HASH = location.hash;
+const SHOT = (HASH.match(/shot=([\w-]+)/) || [])[1];
+const A = window.ASSETS;
+
+function mk(w = W, h = H) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function rng(seed) { return () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296; }
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, v + amt));
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+function qp(e, t) { const u = 1 - t; return [u*u*e.a[0] + 2*u*t*e.c[0] + t*t*e.b[0], u*u*e.a[1] + 2*u*t*e.c[1] + t*t*e.b[1]]; }
+function mirror(c, fn) { fn(); c.save(); c.translate(W, 0); c.scale(-1, 1); fn(); c.restore(); }
+
+/* =====================  THE CHARACTER  =====================
+   Every picture is drawn art packed into assets.js by tools\build_assets.py.
+   Only makeup colour is painted by the game, at the landmarks in CHARS. They are in character space
+   (600 x 600), given for the left side of the face and mirrored about x = 300.
+   Two characters are kept: 'portrait' (the painterly one the user prefers) and 'flat' (art\character.png).
+   Add #char=flat to the address to see the other one. Worn pieces are fitted to the flat character in
+   PLACE and moved onto the portrait by its `worn` numbers. */
+const LINE = '#26140a', NATURAL_EYES = '#3b2414';
+const IMG = {};
+function path(fn) { const p = new Path2D(); fn(p); p.closePath(); return p; }
+const CHARS = {
+  flat: {
+    img: 'char', bare: 'bare', hair: 'hairgrey', phones: null, headset: false, art: false,
+    // [id, label, picture, needs the bare-shoulder patch under it]
+    outfits: [['tank', 'Tank top'], ['tee', 'Black tee', 'o_tee', 1], ['hoodie', 'Hoodie', 'o_hoodie', 1], ['pink', 'Party top', 'o_pink', 1], ['gold', 'Gold jacket', 'o_gold']],
+    EYE: { cx: 229, cy: 240 }, LID: { a: [183, 240], c: [221, 194], b: [275, 247] }, LOWER_C: [234, 269], CREASE_C: [222, 170], IRIS: [236, 237.5, 21],
+    crease: [186, 228, 222, 176, 269, 231], shadow: [213, 48, 14], lw: 1.3, eyeMask: [54, 24], lipsMask: [300, 366, 68, 30], blush: [200, 302, 44], lipHi: [300, 378, 22, 4], mouth: [240, 364, 300, 357, 360, 364],
+    head: () => path(p => { p.moveTo(162, 232);
+      p.bezierCurveTo(166, 205, 180, 190, 187, 175); p.lineTo(187, 131); p.bezierCurveTo(230, 116, 370, 116, 413, 131); p.lineTo(413, 175);
+      p.bezierCurveTo(420, 190, 434, 205, 438, 232); p.bezierCurveTo(438, 300, 436, 345, 428, 375); p.bezierCurveTo(418, 420, 360, 462, 300, 467);
+      p.bezierCurveTo(240, 462, 182, 420, 172, 375); p.bezierCurveTo(164, 345, 162, 300, 162, 232); }),
+    lipsUpper: () => path(p => { p.moveTo(240, 364); p.bezierCurveTo(258, 352, 272, 342, 286, 341); p.quadraticCurveTo(300, 347, 314, 341);
+      p.bezierCurveTo(328, 342, 342, 352, 360, 364); p.quadraticCurveTo(300, 357, 240, 364); }),
+    lipsLower: () => path(p => { p.moveTo(240, 364); p.quadraticCurveTo(300, 357, 360, 364);
+      p.bezierCurveTo(345, 384, 322, 391, 300, 391); p.bezierCurveTo(278, 391, 255, 384, 240, 364); }),
+    brows: [null, { a: [272, 186], ct: [225, 170], b: [174, 201], cb: [225, 188], a2: [271, 198] }, { a: [272, 185], ct: [212, 156], b: [168, 198], cb: [220, 182], a2: [271, 198] }],
+    pimples: [[232, 158], [300, 166], [366, 154], [196, 298], [404, 304], [208, 350], [394, 352], [322, 276], [270, 146]],
+    strays: [[204, 176, -1.2], [232, 166, -1.6], [258, 172, -1.9], [190, 210, 1.3], [250, 202, 1.5], [286, 186, -1.5], [306, 188, -1.7], [336, 172, -1.4], [362, 166, -1.1], [392, 176, -1.5], [406, 210, 1.5], [346, 202, 1.2]],
+    zoomY: 235, worn: null
+  },
+  portrait: {
+    img: 'pchar', hair: 'phairgrey', phones: 'phones', headset: true, art: true,      // art: makeup is drawn pictures (m_*), not painted
+    // these tops were drawn for this picture and cover his tee completely; nothing fakes bare skin
+    // 5th value: the top's own colour, painted over his black tee first so no black peeks out beside the neck
+    outfits: [['tee', 'Black tee'], ['pink', 'Sparkle tee', 't_pink', 0, '#e4007c'], ['hoodie', 'Hoodie', 't_hoodie', 0, '#6a1cb4'], ['gold', 'Gold jacket', 't_gold', 0, '#c98f0c'], ['jersey', 'Jersey', 't_jersey', 0, '#f1f1f4']],
+    EYE: { cx: 232, cy: 255 }, LID: { a: [186, 257], c: [232, 220], b: [276, 258] }, LOWER_C: [232, 282], CREASE_C: [230, 186], IRIS: [235.5, 255, 15.5],
+    crease: [190, 243, 230, 223, 272, 234], shadow: [229, 52, 20], lw: 1, eyeMask: [52, 24], lipsMask: [300, 384, 70, 32], blush: [196, 338, 50], lipHi: [300, 395, 24, 5], mouth: [240, 380, 300, 373, 362, 380],
+    head: () => path(p => { p.moveTo(154, 193);
+      p.bezierCurveTo(160, 165, 180, 145, 215, 138); p.bezierCurveTo(260, 130, 340, 130, 385, 140); p.bezierCurveTo(420, 147, 436, 170, 440, 200);
+      p.bezierCurveTo(436, 270, 436, 350, 420, 402); p.bezierCurveTo(405, 440, 360, 478, 300, 487);
+      p.bezierCurveTo(240, 478, 195, 440, 178, 402); p.bezierCurveTo(162, 350, 160, 270, 154, 193); }),
+    lipsUpper: () => path(p => { p.moveTo(240, 380); p.bezierCurveTo(258, 366, 272, 358, 284, 358); p.quadraticCurveTo(300, 364, 316, 358);
+      p.bezierCurveTo(328, 358, 342, 366, 362, 380); p.quadraticCurveTo(300, 373, 240, 380); }),
+    lipsLower: () => path(p => { p.moveTo(240, 380); p.quadraticCurveTo(300, 373, 362, 380);
+      p.bezierCurveTo(345, 404, 322, 411, 300, 411); p.bezierCurveTo(278, 411, 255, 404, 240, 380); }),
+    brows: [null, { a: [274, 202], ct: [228, 190], b: [179, 222], cb: [228, 207], a2: [273, 214] }, { a: [274, 201], ct: [214, 176], b: [172, 219], cb: [222, 200], a2: [273, 214] }],
+    pimples: [[228, 172], [300, 182], [362, 166], [196, 322], [406, 330], [212, 388], [392, 394], [324, 298], [262, 160]],
+    strays: [[200, 190, -1.2], [236, 184, -1.6], [262, 192, -1.9], [196, 226, 1.3], [252, 222, 1.5], [288, 204, -1.5], [306, 208, -1.7], [338, 192, -1.4], [364, 184, -1.1], [400, 190, -1.5], [404, 226, 1.5], [348, 222, 1.2]],
+    zoomY: 250, worn: { sx: 1 / 1.044, sy: 1 / .992, fy: 240, py: 255 }     // flat-character space -> this face, about the eye line
+  }
+};
+const CHARACTER = (HASH.match(/char=(\w+)/) || [])[1] || 'portrait';
+const C = CHARS[CHARACTER] || CHARS.portrait;
+const EYE = C.EYE, LID = C.LID, LOWER_C = C.LOWER_C, CREASE_C = C.CREASE_C, IRIS = C.IRIS;
+// where each worn piece sits on the character: [x, y, width, optional height squash]
+const PLACE = {
+  w_long: [105, 8, 390], w_bangs: [105, -2, 390], w_bob: [85, 5, 430], w_curly: [65, -5, 470], w_pigtails: [-10, -18, 620], w_bun: [130, -139, 340],
+  o_tee: [-80, 480, 760], o_hoodie: [-80, 468, 760], o_pink: [40, 468, 520], o_gold: [-80, 465, 760],
+  a_headphones: [0, -15, 600, .82], a_shades: [150, 178, 300], a_tiara: [185, 30, 230], a_bow: [350, 20, 130], a_flowers: [135, 40, 330],
+  a_earrings: [127, 325, 345], a_necklace: [215, 450, 170], a_turban: [100, -62, 400], a_nose: [250, 298, 24]
+};
+// pieces drawn for the portrait itself, in its own space: [x, y, width, optional height stretch]. Makeup rows are left+right pairs.
+const RAW = {
+  m_shadow: [186, 223, 228, 1.5], m_liner1: [186, 239, 228], m_liner2: [184, 240, 232], m_liner3: [166, 232, 268], m_lash1: [184, 232, 232], m_lash2: [160, 222, 280],
+  m_brow1: [176, 200, 248, 1.25], m_brow2: [176, 194, 248, 1.2], m_lips1: [239, 358, 124],
+  t_pink: [-58, 452, 716, 1.1], t_hoodie: [-58, 452, 716, 1.1], t_gold: [-58, 450, 716, 1.1], t_jersey: [-58, 452, 716, 1.1],
+  a_necklace: [225, 484, 150, .85]
+};
+function put(c, name, im) {
+  if (RAW[name] && C.art) { const p = RAW[name]; im = im || IMG[name]; c.drawImage(im, p[0], p[1], p[2], p[2] * im.height / im.width * (p[3] || 1)); return; }
+  const p = PLACE[name], w = C.worn; im = im || IMG[name];
+  let x = p[0], y = p[1], dw = p[2], dh = p[2] * im.height / im.width * (p[3] || 1);
+  if (w) { x = 300 + (x - 300) * w.sx; y = w.py + (y - w.fy) * w.sy; dw *= w.sx; dh *= w.sy; }
+  c.drawImage(im, x, y, dw, dh);
+}
+const tintCache = {};
+function tinted(name, col) {        // grey art multiplied by a colour (wigs, and his own hair)
+  const k = name + col; if (tintCache[k]) return tintCache[k];
+  const im = IMG[name], c = mk(im.width, im.height), x = c.getContext('2d');
+  x.drawImage(im, 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0);
+  return tintCache[k] = c;
+}
+
+function eyeOpening(p) {
+  p.moveTo(LID.a[0], LID.a[1]); p.quadraticCurveTo(LID.c[0], LID.c[1], LID.b[0], LID.b[1]);
+  p.quadraticCurveTo(LOWER_C[0], LOWER_C[1], LID.a[0], LID.a[1]); p.closePath();
+}
+function lidPath() {
+  const p = new Path2D(); p.moveTo(LID.a[0], LID.a[1]); p.quadraticCurveTo(LID.c[0], LID.c[1], LID.b[0], LID.b[1]);
+  p.quadraticCurveTo(CREASE_C[0], CREASE_C[1], LID.a[0], LID.a[1]); p.closePath(); return p;
+}
+const HEAD = C.head();
+const HAIR_COLORS = ['#17100c', '#5a3218', '#d9a441', '#ff5fa2', '#8e44ec', '#2f7de1', '#c0261f', '#3cc7a5', '#e8e8f0'];
+const look = { shadow: null, liner: 0, lashes: 0, brows: 0, blush: null, lips: null, eyes: NATURAL_EYES, hair: 'natural', hairColor: HAIR_COLORS[0], outfit: C.outfits[0][0] };
+const acc = { headphones: C.headset, shades: false, tiara: false, bow: false, flowers: false, earrings: false, necklace: false, nose: false };
+
+function star4(c, x, y, r, col) {
+  c.fillStyle = col; c.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, d = i % 2 ? r * .28 : r; c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
+  c.closePath(); c.fill();
+}
+
+function teeIn(col) {       // his T-shirt's shape filled with one colour
+  const k = 'tee' + col; if (tintCache[k]) return tintCache[k];
+  const cvs = mk(), x = cvs.getContext('2d'); x.drawImage(IMG.pbare, 0, 0, W, H); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, W, H);
+  return tintCache[k] = cvs;
+}
+function drawBody(c) {
+  c.drawImage(IMG[C.img], 0, 0, W, H);
+  const o = C.outfits.find(k => k[0] === look.outfit);
+  if (o && o[2]) {
+    if (o[3]) c.drawImage(IMG[C.bare], 0, 0, W, H);   // hide his undershirt under tops that would show it
+    if (o[4]) c.drawImage(teeIn(o[4]), 0, 0, W, H);
+    put(c, o[2]);
+    if (C.art) c.drawImage(IMG.phead, 0, 0, W, H);   // his head and neck again, so the collar sits behind the neck
+  }
+  if (acc.necklace) { if (C.art) c.drawImage(IMG.pnecklace, 0, 0, W, H); else put(c, 'a_necklace'); }   // portrait: restrung to go round his neck
+}
+/* ---------- makeup painted over the face ---------- */
+function drawContacts(c) {        // coloured lenses, one eye; call inside mirror()
+  const op = new Path2D(); eyeOpening(op); c.save(); c.clip(op);
+  c.fillStyle = shade(look.eyes, -60); c.beginPath(); c.arc(IRIS[0], IRIS[1], IRIS[2], 0, 7); c.fill();
+  c.fillStyle = look.eyes; c.beginPath(); c.arc(IRIS[0], IRIS[1], IRIS[2] - 3, 0, 7); c.fill();
+  c.fillStyle = shade(look.eyes, 45); c.beginPath(); c.arc(IRIS[0], IRIS[1] + IRIS[2] * .2, IRIS[2] * .58, 0, 7); c.fill();
+  c.fillStyle = '#0b0605'; c.beginPath(); c.arc(IRIS[0], IRIS[1], IRIS[2] * .43, 0, 7); c.fill();
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(IRIS[0] + IRIS[2] * .08, IRIS[1] - IRIS[2] * .42, IRIS[2] * .21, 0, 7); c.fill();
+  c.restore();
+}
+function drawArtMakeup(c) {      // the portrait's makeup: drawn pictures, tinted where the player picks a colour
+  if (look.lips) { c.save(); c.globalAlpha = .95; put(c, 'm_lips1', tinted('m_lips1', look.lips)); c.restore(); }
+  if (look.eyes !== NATURAL_EYES) mirror(c, () => drawContacts(c));
+  if (look.shadow) { c.save(); c.globalAlpha = .9; put(c, 'm_shadow', tinted('m_shadow', look.shadow)); c.restore(); }
+  if (look.liner) put(c, 'm_liner' + look.liner);
+  if (look.lashes) put(c, 'm_lash' + look.lashes);
+  if (look.brows) put(c, 'm_brow' + look.brows);
+}
+function drawEyeSide(c) {
+  const cx = EYE.cx, lid = lidPath(), contacts = look.eyes !== NATURAL_EYES;
+  if (look.shadow) {
+    c.save(); c.globalAlpha = .4; c.fillStyle = look.shadow; c.beginPath(); c.ellipse(cx - 3, C.shadow[0], C.shadow[1], C.shadow[2], -.08, 0, 7); c.fill();
+    c.globalAlpha = .88; c.fill(lid); c.restore();
+    c.strokeStyle = LINE; c.lineWidth = 2; c.beginPath(); c.moveTo(C.crease[0], C.crease[1]); c.quadraticCurveTo(C.crease[2], C.crease[3], C.crease[4], C.crease[5]); c.stroke();
+  }
+  if (contacts) drawContacts(c);
+  // upper lash line / liner (always redrawn once anything sits on the eye, so the outline stays crisp)
+  const ls = look.liner;
+  if (ls || look.shadow || contacts || look.lashes) {
+    c.strokeStyle = c.fillStyle = '#120a06'; c.lineWidth = [3.4, 4.8, 4.8, 7][ls] * C.lw;
+    c.beginPath(); c.moveTo(LID.a[0], LID.a[1]); c.quadraticCurveTo(LID.c[0], LID.c[1], LID.b[0], LID.b[1]); c.stroke();
+    if (ls >= 2) { const L = ls === 2 ? 18 : 27, bk = qp(LID, .28); c.beginPath(); c.moveTo(LID.a[0] + 2, LID.a[1] + 2); c.lineTo(LID.a[0] - L, LID.a[1] - L * .62); c.lineTo(bk[0], bk[1] - 2); c.closePath(); c.fill(); }
+  }
+  if (look.lashes) {
+    const n = look.lashes === 1 ? 7 : 11; c.strokeStyle = '#07050a'; c.lineWidth = (look.lashes === 1 ? 1.8 : 2.3) * C.lw;
+    for (let i = 0; i < n; i++) {
+      const t = .02 + .8 * i / (n - 1), p = qp(LID, t), k = 1 - t, len = (look.lashes === 1 ? 6 : 9) + (look.lashes === 1 ? 7 : 12) * k;
+      let dx = -(.15 + .85 * k), dy = -1; const d = Math.hypot(dx, dy); dx /= d; dy /= d;
+      c.beginPath(); c.moveTo(p[0], p[1]); c.quadraticCurveTo(p[0], p[1] - len * .6, p[0] + dx * len, p[1] + dy * len); c.stroke();
+    }
+  }
+  if (look.brows) {
+    const B = C.brows[look.brows];
+    c.fillStyle = '#150c07'; c.beginPath(); c.moveTo(B.a[0], B.a[1]); c.quadraticCurveTo(B.ct[0], B.ct[1], B.b[0], B.b[1]); c.quadraticCurveTo(B.cb[0], B.cb[1], B.a2[0], B.a2[1]); c.closePath(); c.fill();
+  }
+}
+function drawHead(c) {
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  if (look.blush) { const b = C.blush; c.save(); c.clip(HEAD); mirror(c, () => {
+    const g = c.createRadialGradient(b[0], b[1], 4, b[0], b[1], b[2]); g.addColorStop(0, look.blush); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.globalAlpha = .62; c.fillStyle = g; c.beginPath(); c.arc(b[0], b[1], b[2], 0, 7); c.fill(); }); c.restore(); }
+  if (C.art) drawArtMakeup(c);
+  else if (look.lips) {
+    const up = C.lipsUpper(), lo = C.lipsLower(), m = C.mouth, h = C.lipHi;
+    c.save(); c.globalAlpha = .92; c.fillStyle = shade(look.lips, -30); c.fill(up); c.fillStyle = look.lips; c.fill(lo);
+    c.clip(lo); c.globalAlpha = 1; c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.ellipse(h[0], h[1], h[2], h[3], 0, 0, 7); c.fill(); c.restore();
+    c.strokeStyle = LINE; c.lineWidth = 2.6; c.beginPath(); c.moveTo(m[0], m[1]); c.quadraticCurveTo(m[2], m[3], m[4], m[5]); c.stroke();
+  }
+  if (!C.art) mirror(c, () => drawEyeSide(c));
+  if (acc.nose) put(c, 'a_nose');
+}
+
+/* ---------- hair and things worn on the head ---------- */
+function drawHair(c) {
+  if (look.hair === 'natural') { if (look.hairColor !== HAIR_COLORS[0]) c.drawImage(tinted(C.hair, look.hairColor), 0, 0, W, H); }
+  else {
+    c.drawImage(tinted(C.hair, look.hairColor), 0, 0, W, H);      // his own hair takes the wig's colour, so none of it shows black under the wig
+    put(c, 'w_' + look.hair, tinted('w_' + look.hair, look.hairColor));
+  }
+}
+function drawHeadwear(c) {
+  ['earrings', 'flowers', 'tiara', 'bow', 'headphones', 'shades'].forEach(k => {
+    if (!acc[k]) return;
+    if (k === 'headphones' && C.phones) { const g = look.hair === 'natural' ? 0 : 21; c.drawImage(IMG[C.phones], -g, -g, W + 2 * g, H + 2 * g); }   // a touch bigger over a wig, so the band clears the hair
+    else put(c, 'a_' + k);   // the portrait has its own headset, drawn to fit it
+  });
+}
+
+/* =====================  SKINCARE LAYERS  ===================== */
+function mask(draw, blur = 0) {
+  const c = mk(), x = c.getContext('2d'); if (blur) x.filter = `blur(${blur}px)`;
+  x.fillStyle = x.strokeStyle = '#fff'; draw(x); return c;
+}
+const M = {};
+function buildMasks() {
+  M.face = mask(x => {
+    x.fill(HEAD); x.globalCompositeOperation = 'destination-out';
+    [0, 1].forEach(s => { x.save(); if (s) { x.translate(W, 0); x.scale(-1, 1); } x.beginPath(); x.ellipse(EYE.cx, EYE.cy + 1, C.eyeMask[0], C.eyeMask[1], 0, 0, 7); x.fill(); x.restore(); });
+    const l = C.lipsMask; x.beginPath(); x.ellipse(l[0], l[1], l[2], l[3], 0, 0, 7); x.fill();
+  }, 3);
+}
+const SN = 150, small = mk(SN, SN), sx = small.getContext('2d', { willReadFrequently: true });
+function alphaSum() { const d = sx.getImageData(0, 0, SN, SN).data; let s = 0; for (let i = 3; i < d.length; i += 4) s += d[i]; return s; }
+class Layer {
+  constructor(m, o = {}) {
+    this.mask = m; this.cov = mk(); this.cx = this.cov.getContext('2d'); this.out = mk(); this.ox = this.out.getContext('2d');
+    this.color = o.color || '#fff'; this.tex = o.tex || null; this.alpha = o.alpha ?? 1; this.blend = o.blend || 'source-over';
+    this.dirty = true; this.maskSum = null; this.used = false;
+  }
+  stamp(x, y, r, erase, str) {
+    const c = this.cx, g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255,255,255,${str})`); g.addColorStop(.75, `rgba(255,255,255,${str})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); this.dirty = true; if (!erase) this.used = true;
+  }
+  fill() { this.cx.globalCompositeOperation = 'source-over'; this.cx.fillStyle = '#fff'; this.cx.fillRect(0, 0, W, H); this.dirty = true; this.used = true; }
+  clear() { this.cx.clearRect(0, 0, W, H); this.dirty = true; this.used = false; }
+  compose() {
+    if (!this.dirty) return; const o = this.ox;
+    o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, W, H); o.drawImage(this.cov, 0, 0);
+    o.globalCompositeOperation = 'destination-in'; o.drawImage(this.mask, 0, 0);
+    o.globalCompositeOperation = 'source-in';
+    if (this.tex) o.drawImage(this.tex, 0, 0); else { o.fillStyle = this.color; o.fillRect(0, 0, W, H); }
+    o.globalCompositeOperation = 'source-over'; this.dirty = false;
+  }
+  draw(c) { if (!this.used) return; this.compose(); c.save(); c.globalAlpha = this.alpha; c.globalCompositeOperation = this.blend; c.drawImage(this.out, 0, 0); c.restore(); }
+  coverage() {
+    if (this.maskSum == null) { sx.globalCompositeOperation = 'source-over'; sx.clearRect(0, 0, SN, SN); sx.drawImage(this.mask, 0, 0, SN, SN); this.maskSum = alphaSum() || 1; }
+    sx.globalCompositeOperation = 'source-over'; sx.clearRect(0, 0, SN, SN); sx.drawImage(this.cov, 0, 0, SN, SN);
+    sx.globalCompositeOperation = 'destination-in'; sx.drawImage(this.mask, 0, 0, SN, SN);
+    return alphaSum() / this.maskSum;
+  }
+}
+// what each product looks like once it is on his skin (flat colour and simple marks)
+function foamTex() {
+  const c = mk(), x = c.getContext('2d'), r = rng(7);
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  for (let i = 0; i < 500; i++) {
+    const px = r() * W, py = r() * H, s = 4 + r() * 9;
+    x.beginPath(); x.arc(px, py, s, 0, 7); x.fillStyle = '#fff'; x.fill(); x.strokeStyle = '#9fd0ff'; x.lineWidth = 1.6; x.stroke();
+  }
+  return c;
+}
+function scrubTex() {
+  const c = mk(), x = c.getContext('2d'), r = rng(33);
+  x.fillStyle = '#a9f0cf'; x.fillRect(0, 0, W, H);
+  for (let i = 0; i < 900; i++) { x.fillStyle = r() < .5 ? '#22b38c' : '#fff'; x.beginPath(); x.arc(r() * W, r() * H, 1.5 + r() * 2, 0, 7); x.fill(); }
+  return c;
+}
+function clayTex() {
+  const c = mk(), x = c.getContext('2d'), r = rng(21);
+  x.fillStyle = '#8fc45a'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#7ab048'; x.lineWidth = 5; x.lineCap = 'round';
+  for (let i = 0; i < 120; i++) { const px = r() * W, py = r() * H; x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + 20, py - 8, px + 42, py + 2); x.stroke(); }
+  return c;
+}
+function creamTex() {
+  const c = mk(), x = c.getContext('2d'), r = rng(64);
+  x.fillStyle = '#fffaf0'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#f1dfc4'; x.lineWidth = 4; x.lineCap = 'round';
+  for (let i = 0; i < 90; i++) { const px = r() * W, py = r() * H; x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + 14, py - 12, px + 30, py); x.stroke(); }
+  return c;
+}
+function dropsTex() {
+  const c = mk(), x = c.getContext('2d'), r = rng(52);
+  for (let i = 0; i < 150; i++) {
+    const px = r() * W, py = r() * H, s = 5 + r() * 5;
+    x.fillStyle = '#7fd0ff'; x.strokeStyle = '#2f8fd0'; x.lineWidth = 1.5;
+    x.beginPath(); x.moveTo(px, py - s * 1.7); x.quadraticCurveTo(px + s * 1.3, py + s * .2, px, py + s); x.quadraticCurveTo(px - s * 1.3, py + s * .2, px, py - s * 1.7); x.fill(); x.stroke();
+  }
+  return c;
+}
+
+/* =====================  GAME STATE  ===================== */
+let foam, clay, glow, scrub, drops, cream, pimples = [], strays = [], particles = [];
+let phase = 'title';                 // title -> facial -> makeup -> show
+let round = 0, ti = 0, active = false, roundDone = false, busy = false, stepStartCov = 1, waitStart = 0, cucumbers = false;
+let openCat = -1, beforeCv = null, showBefore = false, muted = false;
+const view = { z: 1, fx: 400, fy: 300, tz: 1, tfx: 400, tfy: 300 };
+const ptr = { x: -99, y: -99, cx: 0, cy: 0, down: false, inside: false, lx: 0, ly: 0, lastCheck: 0 };
+
+const GOAL = .998;      // share of the face a product must cover before its step is done
+// Facial: each round shows its product tiles; click the next tile to pick the tool up, then use it on the face.
+const ROUNDS = [
+  { tools: [
+    { icon: 'wash', say: 'Click the face wash, then rub it all over his face.', layer: () => foam, r: 46, str: 1, goal: GOAL },
+    { icon: 'shower', say: 'Now rinse.', layer: () => foam, erase: true, r: 54, str: 1 },
+    { icon: 'towel', say: 'Pat his face dry.', layer: () => drops, erase: true, wet: true, r: 58, str: 1 } ] },
+  { tools: [
+    { icon: 'scrub', say: 'Scrub his whole face to clear the spots.', layer: () => scrub, r: 46, str: 1, goal: GOAL, zap: true },
+    { icon: 'shower', say: 'Now rinse.', layer: () => scrub, erase: true, r: 54, str: 1 } ] },
+  { tools: [
+    { icon: 'clay', say: 'Paint the clay mask over his whole face.', layer: () => clay, r: 44, str: 1, goal: GOAL },
+    { icon: 'cucumber', say: 'Add cucumbers and let him relax.', cucumber: true, wait: 3000 },
+    { icon: 'shower', say: 'Now rinse.', layer: () => clay, erase: true, r: 54, str: 1 } ] },
+  { tools: [
+    { icon: 'cream', say: 'Rub face cream all over his face.', layer: () => cream, r: 46, str: 1, goal: GOAL, soak: true } ] },
+  { zoom: true, tools: [
+    { icon: 'tweezers', say: 'Pluck the stray eyebrow hairs.', click: () => strays, hit: 18 } ] }
+];
+// [id, label]; the picture for an option is assets "<prefix><id>", and a missing picture shows the label
+const HAIRS = [['natural', 'Own hair'], ['long', 'Long'], ['bangs', 'Fringe'], ['bob', 'Bob'], ['curly', 'Curls'], ['pigtails', 'Pigtails'], ['bun', 'Bun']];
+const OUTFITS = C.outfits;
+const ACCS = [['headphones', 'Headset'], ['shades', 'Shades'], ['tiara', 'Tiara'], ['bow', 'Bow'], ['flowers', 'Flowers'], ['earrings', 'Hoops'], ['necklace', 'Necklace'], ['nose', 'Nose ring']];
+const CATS = [
+  { key: 'hair', type: 'pick', pre: 'w_', opts: HAIRS },
+  { key: 'hairColor', type: 'color', opts: HAIR_COLORS },
+  { key: 'shadow', type: 'color', opts: [null, '#b05cff', '#ff5fa2', '#35c4d6', '#ffd24a', '#3d6bff', '#27c281', '#c9a27a', '#d7dde8'] },
+  { key: 'liner', type: 'style', opts: ['None', 'Classic', 'Winged', 'Diva'] },
+  { key: 'lashes', type: 'style', opts: ['None', 'Flirty', 'Mega'] },
+  { key: 'brows', type: 'style', opts: ['Natural', 'Bold', 'Glam'] },
+  { key: 'blush', type: 'color', opts: [null, '#ff4f8b', '#ff7aa8', '#e0356b', '#ff8a65', '#d05ce3'] },
+  { key: 'lips', type: 'color', opts: [null, '#e0115f', '#ff4d6d', '#c2185b', '#8e0038', '#ff7043', '#b5179e', '#f06292', '#7b2d26'] },
+  { key: 'eyes', type: 'color', opts: ['#3b2414', '#2f7de1', '#27a35a', '#8e44ec', '#c98a1b', '#7d8a96', '#e0218a'] },
+  { key: 'outfit', type: 'pick', pre: 'o_', opts: OUTFITS },
+  { key: 'acc', type: 'toggle', pre: 'a_', opts: ACCS }
+];
+
+function charScale() { return phase === 'facial' ? .92 : .8; }   // he is drawn smaller than life so wigs and buttons fit round him
+
+function init() {
+  buildMasks();
+  foam = new Layer(M.face, { tex: foamTex(), alpha: .95 });
+  drops = new Layer(M.face, { tex: dropsTex() });
+  cream = new Layer(M.face, { tex: creamTex(), alpha: .92 });
+  scrub = new Layer(M.face, { tex: scrubTex(), alpha: .95 });
+  clay = new Layer(M.face, { tex: clayTex() });
+  glow = new Layer(M.face, { color: '#ffe2b0', alpha: .22, blend: 'soft-light' });
+  pimples = C.pimples.map(p => ({ x: p[0], y: p[1], t: 0, gone: false }));
+  strays = C.strays.map(p => ({ x: p[0], y: p[1], ang: p[2], t: 0, gone: false }));
+  phase = 'facial'; beforeCv = mk(SW, SH); drawScene(beforeCv.getContext('2d')); phase = 'title';
+  $('#logo').src = A.title;
+  $('#nextBtn').innerHTML = `<img src="${A.b_next}" alt="Next">`; $('#okBtn').innerHTML = `<img src="${A.b_ok}" alt="Done">`;
+  new ResizeObserver(() => { $('#frame').style.fontSize = ($('#frame').clientWidth / 84) + 'px'; }).observe($('#frame'));
+  $('#frame').style.fontSize = ($('#frame').clientWidth / 84) + 'px';
+
+  if (SHOT) {
+    const a = SHOT.split('-');
+    if (a[0] !== 'title') { phase = 'facial'; $('#start').hidden = true; }
+    const clean = () => { pimples.concat(strays).forEach(p => { p.gone = true; p.t = 1; }); glow.fill(); };
+    if (a[0] === 'facial' && a[1]) { round = +a[1]; ti = +(a[2] || 0); if (round > 1) pimples.forEach(p => { p.gone = true; p.t = 1; });
+      if (round === 2 && ti > 0) { clay.fill(); cucumbers = ti === 1; active = true; waitStart = performance.now() + 1e9; }
+      if (round === 0 && ti === 1) { foam.fill(); }
+      if (round === 0 && ti === 2) { drops.fill(); active = true; }
+      if (round === 1 && ti === 1) { scrub.fill(); active = true; }
+      if (ROUNDS[round].zoom) { view.z = view.tz = 1.9; view.fy = view.tfy = C.zoomY; active = true; } }
+    if (a[0] === 'done') { roundDone = true; ti = 3; }
+    if (a[0] === 'makeup' || a[0] === 'show') {
+      clean(); phase = 'makeup';
+      Object.assign(look, { shadow: '#b05cff', liner: 2, lashes: 2, brows: 1, blush: '#ff4f8b', lips: '#e0115f' });
+      if (a[1]) openCat = +a[1];
+      if (a[2]) { look.hair = a[2]; look.hairColor = HAIR_COLORS[+(a[3] || 3)]; }
+      if (a[4]) look.outfit = a[4];
+      if (a[5]) { Object.keys(acc).forEach(k => acc[k] = false); a[5].split('').forEach(i => { acc[ACCS[+i][0]] = true; }); }   // e.g. 0257 = accessories 0, 2, 5 and 7
+      if (a[6]) { look.eyes = '#2f7de1'; look.brows = 2; look.liner = 3; }
+    }
+    if (a[0] === 'bare') { clean(); phase = 'makeup'; Object.keys(acc).forEach(k => acc[k] = false); }
+    if (a[0] === 'show') { phase = 'show'; openCat = -1; }
+  }
+  updateUI();
+  if (SHOT === 'test') {      // self-test: run every facial tool with fake brush strokes and report progress
+    const res = [];
+    for (round = 0; round < ROUNDS.length; round++) for (ti = 0; ti < ROUNDS[round].tools.length;) {
+      const t = ROUNDS[round].tools[ti]; roundDone = false; active = false; busy = false; pickTool(ti); busy = true;
+      let part = '';
+      if (t.layer) { for (let y = 20; y < 420; y += 30) { ptr.lx = 0; ptr.ly = y; paintTo(600, y); } part = toolProgress().toFixed(2) + '>'; }   // chin left undone: must stay below 1
+      if (t.layer) for (let y = 20; y < 600; y += 30) { ptr.lx = 0; ptr.ly = y; paintTo(600, y); }
+      if (t.click) t.click().forEach(p => { p.gone = true; p.t = 1; });
+      if (t.wait) waitStart -= 5000;
+      res.push(t.icon + ' ' + part + toolProgress().toFixed(3)); finishTool();
+    }
+    round = ROUNDS.length - 1; roundDone = true; particles = []; updateUI(); $('#bubble').hidden = false; $('#bubble b').style.fontSize = '1em'; $('#bubble b').textContent = res.join(', ');
+  }
+  draw();
+  if (!SHOT) requestAnimationFrame(frame);
+  else (function still() { draw(); requestAnimationFrame(still); })();
+}
+
+/* =====================  SCENE  ===================== */
+function drawPimple(c, p) {
+  if (p.gone && p.t >= 1) return;
+  const s = 1 + p.t * 1.6; c.save(); c.globalAlpha = 1 - p.t; c.translate(p.x, p.y); c.scale(s, s);
+  c.fillStyle = '#c2352b'; c.strokeStyle = '#7d1c16'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 7, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = '#ffd9c9'; c.beginPath(); c.arc(-2, -2, 2.4, 0, 7); c.fill(); c.restore();
+}
+function drawStray(c, h) {
+  if (h.gone && h.t >= 1) return;
+  c.save(); c.globalAlpha = 1 - h.t; c.translate(h.x, h.y - h.t * 60); c.rotate(h.ang + h.t * 3);
+  c.strokeStyle = '#150c07'; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(8, -3, 15, 1); c.stroke(); c.restore();
+}
+function drawScene(c) {
+  c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+  c.translate(SW / 2, SH / 2); c.scale(view.z, view.z); c.translate(-view.fx, -view.fy);
+  c.drawImage(phase === 'facial' ? IMG.bg_bathroom : phase === 'makeup' ? IMG.bg_vanity : IMG.bg_stage, 0, 0, SW, SH);
+  if (phase === 'title') { c.restore(); return; }
+  const towel = phase === 'facial', s = charScale();
+  c.translate(SW / 2, SH); c.scale(s, s); c.translate(-SW / 2, -SH); c.translate(OX, 0);
+  drawBody(c); drawHead(c);
+  glow.draw(c);
+  pimples.forEach(p => drawPimple(c, p)); strays.forEach(h => drawStray(c, h));
+  scrub.draw(c); foam.draw(c); clay.draw(c); cream.draw(c); drops.draw(c);
+  if (cucumbers) mirror(c, () => c.drawImage(IMG.slice, EYE.cx - 45, EYE.cy - 45, 90, 90));
+  if (towel) put(c, 'a_turban'); else { drawHair(c); drawHeadwear(c); }
+  const t = towel && active && !busy ? curTool() : null;
+  if (t && t.click) {      // ring each hair still to pluck
+    c.strokeStyle = '#fff'; c.lineWidth = 1.8;
+    t.click().forEach(p => { if (!p.gone) { c.beginPath(); c.arc(p.x + 6, p.y, 11, 0, 7); c.stroke(); } });
+  }
+  c.restore();
+}
+function draw() {
+  drawScene(ctx);
+  if (phase === 'show' && showBefore) ctx.drawImage(beforeCv, 0, 0);
+  particles.forEach(p => { ctx.globalAlpha = Math.max(0, p.life); star4(ctx, p.x, p.y, p.size, p.col); });
+  ctx.globalAlpha = 1;
+  if (ptr.inside && phase === 'facial' && active) {      // the tool in hand follows the pointer
+    const t = curTool(), im = IMG[t.icon], h = 84, w = h * im.width / im.height;
+    ctx.drawImage(im, ptr.x - w * .25, ptr.y - h * .8, w, h);
+  }
+}
+function toCanvas(x, y) {
+  const s = charScale(), px = 400 + (x + OX - 400) * s, py = 600 + (y - 600) * s;
+  return [(px - view.fx) * view.z + SW / 2, (py - view.fy) * view.z + SH / 2];
+}
+
+/* =====================  EFFECTS  ===================== */
+function burst(x, y, n = 8, spread = 4) {
+  const cols = ['#fff', '#ffe066', '#ff9ecb'];
+  for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = 1 + Math.random() * spread; particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, life: 1, size: 5 + Math.random() * 8, col: cols[i % 3] }); }
+}
+let ac;
+function beep(f = 700, d = .09, type = 'sine', v = .07) {
+  if (muted) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, ac.currentTime);
+    g.gain.setValueAtTime(v, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+  } catch (e) {}
+}
+function chime() { [880, 1108, 1318, 1760].forEach((f, i) => setTimeout(() => beep(f, .18, 'triangle', .06), i * 80)); }
+function sparkleFace() { for (let i = 0; i < 3; i++) burst(280 + Math.random() * 240, 150 + Math.random() * 300, 6, 3); }
+
+/* =====================  FACIAL FLOW  ===================== */
+function curTool() { return ROUNDS[round].tools[Math.min(ti, ROUNDS[round].tools.length - 1)]; }
+function pickTool(i) {
+  if (phase !== 'facial' || i !== ti || roundDone || busy || active) return;
+  const t = curTool(); active = true; beep(900, .06);
+  if (t.erase) { stepStartCov = t.layer().coverage(); cucumbers = false; }
+  if (t.cucumber) { cucumbers = true; waitStart = performance.now(); }
+  updateUI();
+}
+function toolProgress() {
+  const t = curTool();
+  if (t.wait) return (performance.now() - waitStart) / t.wait;
+  if (t.click) { const a = t.click(); return a.filter(p => p.gone).length / a.length; }
+  const cov = t.layer().coverage();
+  if (t.erase) return stepStartCov < .004 ? 1 : (1 - cov / stepStartCov) / GOAL;
+  return cov / t.goal;
+}
+function checkTool() {
+  if (phase !== 'facial' || !active || busy) return;
+  if (toolProgress() >= 1) { busy = true; chime(); sparkleFace(); setTimeout(finishTool, 700); }
+}
+function finishTool() {
+  const t = curTool(), next = ROUNDS[round].tools[ti + 1];
+  if (t.erase) t.layer().clear();
+  if (t.goal) t.layer().fill();                       // close any last sliver so the face is fully covered
+  if (t.soak) { t.layer().clear(); glow.fill(); }       // the cream sinks in and leaves a soft sheen
+  if (next && next.wet) next.layer().fill();       // rinsing leaves him wet for the towel
+  if (t.zap) pimples.forEach(p => p.gone = true);
+  if (t.click) t.click().forEach(p => p.gone = true);
+  active = false; busy = false; ti++;
+  if (ti >= ROUNDS[round].tools.length) roundDone = true;
+  updateUI();
+}
+function nextRound() {
+  if (!roundDone) return; beep(820, .07);
+  round++; ti = 0; roundDone = false; active = false;
+  if (round >= ROUNDS.length) { round = ROUNDS.length - 1; roundDone = true; enterMakeup(); return; }
+  if (ROUNDS[round].zoom) { view.tz = 1.9; view.tfx = 400; view.tfy = C.zoomY; }
+  updateUI();
+}
+function enterMakeup() {
+  phase = 'makeup'; view.tz = 1; view.tfx = 400; view.tfy = 300; openCat = -1;
+  chime(); for (let k = 0; k < 4; k++) setTimeout(() => burst(100 + Math.random() * 600, 60 + Math.random() * 480, 8, 5), k * 100);
+  updateUI();
+}
+
+/* =====================  OVERLAY UI  ===================== */
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+function updateUI() {
+  const facial = phase === 'facial', makeup = phase === 'makeup', show = phase === 'show';
+  cv.classList.toggle('tool', facial && active);
+  $('#bubble').hidden = !(facial && !roundDone); if (facial && !roundDone) $('#bubble b').textContent = curTool().say;
+  $('#bubble').classList.toggle('low', facial && !!ROUNDS[round].zoom);
+  const tiles = $('#tiles'); tiles.hidden = !facial; tiles.innerHTML = '';
+  if (facial) ROUNDS[round].tools.forEach((t, i) => {
+    const b = el('button', 'tile' + (i < ti ? ' done' : i > ti ? ' lock' : active ? ' on' : ' cur'), `<img class="pic" src="${A[t.icon]}" alt="">` + (i < ti ? `<img class="tick" src="${A.b_ok}" alt="">` : ''));
+    b.title = t.say; b.onclick = () => pickTool(i); tiles.appendChild(b);
+  });
+  $('#nextBtn').hidden = !(facial && roundDone);
+  const cats = $('#cats'); cats.hidden = !makeup; cats.innerHTML = '';
+  if (makeup) CATS.forEach((k, i) => {
+    const col = i % 2, row = i >> 1, b = el('button', 'cat round' + (i === openCat ? ' on' : ''), `<img src="${A['b_' + k.key]}" alt="${k.key}">`);
+    b.style.left = (col ? 72 : 64.2) + 'em'; b.style.top = (3.4 + row * 8.4 + (col ? 4.2 : 0)) + 'em';
+    b.onclick = () => { openCat = openCat === i ? -1 : i; beep(760, .05); updateUI(); };
+    cats.appendChild(b);
+  });
+  const wheel = $('#wheel'); wheel.hidden = !(makeup && openCat >= 0); wheel.innerHTML = '';
+  if (makeup && openCat >= 0) {
+    const k = CATS[openCat], n = k.opts.length;
+    k.opts.forEach((o, i) => {
+      const a = -Math.PI / 2 + i * Math.PI * 2 / n, b = el('button', 'opt' + (n >= 8 ? ' sm' : ''));
+      b.style.left = (50 + Math.cos(a) * 38) + '%'; b.style.top = (50 + Math.sin(a) * 38) + '%';
+      let on = false;
+      if (k.type === 'color') { on = look[k.key] === o; if (o) b.style.background = o; else b.innerHTML = '<small>None</small>'; }
+      if (k.type === 'style') { on = look[k.key] === i; b.innerHTML = `<small>${o}</small>`; }
+      if (k.type === 'pick' || k.type === 'toggle') {
+        on = k.type === 'pick' ? look[k.key] === o[0] : acc[o[0]];
+        const pic = k.key === 'outfit' ? o[2] : k.pre + o[0]; b.innerHTML = A[pic] ? `<img src="${A[pic]}" alt="${o[1]}">` : `<small>${o[1]}</small>`; b.title = o[1];
+      }
+      if (on) b.classList.add('on');
+      b.onclick = () => {
+        if (k.type === 'color') look[k.key] = o; if (k.type === 'style') look[k.key] = i; if (k.type === 'pick') look[k.key] = o[0]; if (k.type === 'toggle') acc[o[0]] = !acc[o[0]];
+        sparkleFace(); beep(950, .07); updateUI();
+      };
+      wheel.appendChild(b);
+    });
+    const x = el('button', 'opt close', `<img src="${A.b_x}" alt="Close">`); x.onclick = () => { openCat = -1; updateUI(); }; wheel.appendChild(x);
+  }
+  $('#okBtn').hidden = !makeup;
+  const fb = $('#finalBar'); fb.hidden = !show; fb.innerHTML = '';
+  if (show) [
+    ['Before', () => { showBefore = !showBefore; updateUI(); }, showBefore],
+    ['Save photo', savePhoto], ['Edit', () => { phase = 'makeup'; showBefore = false; updateUI(); }], ['Play again', () => { location.hash = ''; location.reload(); }]
+  ].forEach(d => { const b = el('button', 'fbtn' + (d[2] ? ' on' : ''), `<b>${d[0]}</b>`); b.onclick = d[1]; fb.appendChild(b); });
+}
+$('#nextBtn').onclick = nextRound;
+$('#okBtn').onclick = () => { phase = 'show'; openCat = -1; showBefore = false; chime(); for (let k = 0; k < 6; k++) setTimeout(() => burst(60 + Math.random() * 680, 60 + Math.random() * 480, 8, 5), k * 120); updateUI(); };
+$('#play').onclick = () => { phase = 'facial'; $('#start').hidden = true; chime(); updateUI(); };
+$('#sound').onclick = () => { muted = !muted; $('#sound').classList.toggle('off', muted); };
+function savePhoto() {
+  const c = mk(SW, SH), was = showBefore; showBefore = false; drawScene(c.getContext('2d')); showBefore = was;
+  c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'dada-makeover.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }, 'image/png');
+}
+
+/* =====================  INPUT  ===================== */
+function pos(e) {
+  const r = cv.getBoundingClientRect(), s = charScale(); ptr.x = (e.clientX - r.left) * SW / r.width; ptr.y = (e.clientY - r.top) * SH / r.height;
+  const px = (ptr.x - SW / 2) / view.z + view.fx, py = (ptr.y - SH / 2) / view.z + view.fy;   // undo the zoom, then the character's own scale
+  ptr.cx = (px - 400) / s + 400 - OX; ptr.cy = (py - 600) / s + 600;
+}
+function paintTo(x, y) {      // character-space coordinates
+  const t = curTool(); if (!active || !t.layer) return;
+  const L = t.layer(), d = Math.hypot(x - ptr.lx, y - ptr.ly), n = Math.max(1, Math.ceil(d / (t.r * .3)));
+  for (let i = 1; i <= n; i++) L.stamp(ptr.lx + (x - ptr.lx) * i / n, ptr.ly + (y - ptr.ly) * i / n, t.r, !!t.erase, t.str);
+  ptr.lx = x; ptr.ly = y;
+  const now = performance.now(); if (now - ptr.lastCheck > 140) { ptr.lastCheck = now; checkTool(); }
+}
+cv.addEventListener('pointerdown', e => {
+  if (phase !== 'facial' || !active || busy) return;
+  pos(e); ptr.down = true; ptr.inside = true; ptr.lx = ptr.cx; ptr.ly = ptr.cy; cv.setPointerCapture(e.pointerId);
+  const t = curTool();
+  if (t.click) {
+    let best = null, bd = t.hit;
+    t.click().forEach(p => { if (p.gone) return; const d = Math.hypot(p.x + 6 - ptr.cx, p.y - ptr.cy); if (d < bd) { bd = d; best = p; } });
+    if (best) { best.gone = true; const q = toCanvas(best.x, best.y); burst(q[0], q[1], 6, 3); beep(1200, .08); checkTool(); }
+  } else paintTo(ptr.cx, ptr.cy);
+});
+cv.addEventListener('pointermove', e => { pos(e); ptr.inside = true; if (ptr.down) paintTo(ptr.cx, ptr.cy); });
+cv.addEventListener('pointerup', () => { ptr.down = false; checkTool(); });
+cv.addEventListener('pointercancel', () => { ptr.down = false; });
+cv.addEventListener('pointerleave', () => { ptr.inside = false; });
+
+function frame() {
+  pimples.concat(strays).forEach(p => { if (p.gone && p.t < 1) p.t = Math.min(1, p.t + .08); });
+  particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .08; p.life -= .03; });
+  particles = particles.filter(p => p.life > 0);
+  view.z += (view.tz - view.z) * .1; view.fx += (view.tfx - view.fx) * .1; view.fy += (view.tfy - view.fy) * .1;
+  if (phase === 'facial' && active && curTool().wait) checkTool();
+  draw(); requestAnimationFrame(frame);
+}
+(function load() {
+  const names = Object.keys(A); let left = names.length;
+  names.forEach(n => { const im = new Image(); im.onload = () => { if (--left === 0) init(); }; im.src = A[n]; IMG[n] = im; });
+})();
+</script>
+</body>
+</html>
